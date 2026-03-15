@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anatomy & Physiology Master Test</title>
+    <style>
+        :root {
+            --primary: #8e44ad;
+            --secondary: #9b59b6;
+            --accent: #f1c40f;
+            --success: #27ae60;
+            --danger: #c0392b;
+            --bg-color: #fdfefe;
+            --text-color: #2c3e50;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #score-board {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: var(--primary);
+            z-index: 1000;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 800px;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        h1 { margin-top: 0; color: var(--primary); font-size: 1.8rem; }
+        .progress { color: #7f8c8d; margin-bottom: 20px; font-weight: 500; font-size: 0.95rem; }
+        #question-text { font-size: 1.25rem; line-height: 1.6; margin-bottom: 30px; font-weight: 500; }
+        
+        .options-grid { display: flex; flex-direction: column; gap: 12px; }
+        
+        button.option-btn {
+            background: white;
+            border: 2px solid #bdc3c7;
+            color: var(--text-color);
+            padding: 16px;
+            border-radius: 8px;
+            font-size: 1.05rem;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        button.option-btn:hover:not(:disabled) {
+            border-color: var(--secondary);
+            background-color: #f4ecf7;
+        }
+
+        button.option-btn.correct { background-color: #d5f5e3 !important; border-color: var(--success) !important; color: #145a32 !important; }
+        button.option-btn.wrong { background-color: #fadbd8 !important; border-color: var(--danger) !important; color: #7b241c !important; }
+        button.option-btn:disabled { cursor: not-allowed; opacity: 0.8; }
+
+        #feedback-area {
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 8px;
+            display: none;
+            line-height: 1.5;
+            font-size: 1.05rem;
+        }
+
+        #feedback-area.show-correct { display: block; background-color: #d5f5e3; border-left: 5px solid var(--success); color: #145a32; }
+        #feedback-area.show-wrong { display: block; background-color: #fadbd8; border-left: 5px solid var(--danger); color: #7b241c; }
+        .feedback-title { font-weight: bold; margin-bottom: 8px; font-size: 1.1rem; }
+
+        .controls { margin-top: 30px; display: flex; justify-content: space-between; align-items: center; }
+        
+        #next-btn {
+            background: var(--secondary); color: white; border: none; padding: 12px 24px;
+            border-radius: 8px; font-size: 1rem; cursor: pointer; display: none; font-weight: 600;
+        }
+        #next-btn:hover { background: #8e44ad; }
+
+        #end-btn { background: transparent; border: none; color: #95a5a6; text-decoration: underline; cursor: pointer; font-size: 0.95rem; }
+        #end-btn:hover { color: var(--text-color); }
+
+        .hidden { display: none !important; }
+        .result-score { font-size: 4rem; color: var(--secondary); font-weight: bold; margin: 20px 0; }
+        #restart-btn { background: var(--success); color: white; border: none; padding: 15px 30px; border-radius: 8px; font-size: 1.1rem; font-weight: 600; cursor: pointer; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="score-board">Score: <span id="current-score">0</span> / 100</div>
+
+    <div class="container" id="quiz-container">
+        <h1>Anatomy & Physiology Master Test</h1>
+        <div class="progress" id="progress-text">Question 1 of 100</div>
+        <div id="question-text">Loading question...</div>
+        <div id="options-container" class="options-grid"></div>
+        <div id="feedback-area">
+            <div class="feedback-title" id="feedback-title"></div>
+            <div id="feedback-text"></div>
+        </div>
+        <div class="controls">
+            <button id="end-btn" onclick="endTest()">Stop Test & View Score</button>
+            <button id="next-btn" onclick="loadNextQuestion()">Next Question &rarr;</button>
+        </div>
+    </div>
+
+    <div class="container hidden" id="result-container" style="text-align: center;">
+        <h1>Test Complete</h1>
+        <p style="font-size: 1.2rem; color: #34495e;">Here is your final score:</p>
+        <div class="result-score" id="final-score-display">0 / 100</div>
+        <div id="final-message" style="font-size: 1.1rem; margin-bottom: 30px;"></div>
+        <button id="restart-btn" onclick="location.reload()">Restart Quiz</button>
+    </div>
+
+<script>
+    const quizData = [
+        { q: "What is the lining of the ventricles called?", options: ["Meninges", "Choroid plexus", "Dura mater", "Arachnoid mater"], a: 1, exp: "The lining of the ventricles is called the choroid plexus[cite: 388, 389]." },
+        { q: "What cell type lines the choroid plexus?", options: ["Schwann cells", "Astrocytes", "Microglia", "Ependymal cells"], a: 3, exp: "Ependymal cells line these areas[cite: 390, 391]." },
+        { q: "Ependymal cells are a type of _____ cells.", options: ["Glial", "Neurons", "Stem", "Endocrine"], a: 0, exp: "Ependymal cells are a type of glial cell[cite: 392, 393]." },
+        { q: "What is the main role of the ventricles?", options: ["Regulating heart rate", "Production and distribution of cerebrospinal fluid (CSF)", "Relaying sensory signals", "Forming long-term memories"], a: 1, exp: "The main role is the production and distribution of cerebrospinal fluid (CSF)[cite: 394, 395]." },
+        { q: "Which of the following is a function of cerebrospinal fluid (CSF)?", options: ["Increases blood pressure", "Produces insulin", "Reduces strain forces and maintains the extracellular environment of neurons", "Transmits action potentials"], a: 2, exp: "CSF reduces strain forces and maintains the extracellular environment of neurons[cite: 396, 397, 398]." },
+        { q: "What connects the two lateral ventricles?", options: ["Cerebral aqueduct", "Corpus callosum", "Interthalamic adhesion", "Intraventricular foramen"], a: 3, exp: "The opening called the intraventricular foramen connects the two lateral ventricles[cite: 399, 400]." },
+        { q: "How is the third ventricle described structurally?", options: ["A long tube", "A spherical sac", "A misshapen donut-like structure", "A pyramid"], a: 2, exp: "It is described as a misshapen donut-like structure[cite: 401, 402]." },
+        { q: "What structure forms the 'central wall' of the third ventricle?", options: ["Interthalamic adhesion", "Cerebral aqueduct", "Pons", "Medulla oblongata"], a: 0, exp: "The interthalamic adhesion forms the central wall of the third ventricle[cite: 403, 404]." },
+        { q: "How does the third ventricle communicate with the fourth ventricle?", options: ["Intraventricular foramen", "Cerebral aqueduct", "Central canal", "Optic nerve"], a: 1, exp: "The third ventricle communicates with the fourth via the cerebral aqueduct[cite: 405, 406]." },
+        { q: "How does CSF leave the central nervous system?", options: ["Through the lateral ventricles", "Through the third ventricle", "Through the fourth ventricle", "Through the choroid plexus"], a: 2, exp: "CSF leaves the central nervous system through the fourth ventricle[cite: 407, 408]." },
+        { q: "Which type of photoreceptor is more abundant in the human eye?", options: ["Rods", "Cones", "They are equal", "Maculae"], a: 0, exp: "There are significantly more rods than cones in the human eye[cite: 410]." },
+        { q: "Grave’s disease is primarily associated with which of the following?", options: ["Hypothyroidism", "Hyperthyroidism", "Type 1 Diabetes", "Addison's disease"], a: 1, exp: "Graves' disease is an autoimmune disorder that leads to hyperthyroidism[cite: 411]." },
+        { q: "What are Purkinje fibers?", options: ["Sensory receptors in the skin", "Specialized cardiac cells in the heart's conduction system", "Nerves connecting the eyes to the brain", "Support cells in the brain"], a: 1, exp: "Purkinje fibers are specialized cardiac cells in the heart's conduction system[cite: 412]." },
+        { q: "What are the key proteins involved in Alzheimer's disease?", options: ["Actin and myosin", "Insulin and glucagon", "Amyloid plaques and neurofibrillary tangles (Tau)", "Hemoglobin and myoglobin"], a: 2, exp: "Alzheimer's involves the build-up of amyloid plaques and tau tangles[cite: 413, 509]." },
+        { q: "Which layer of the eye is composed of dense fibrous tissue?", options: ["Retina", "Cornea", "Choroid", "Sclera"], a: 3, exp: "The sclera is the layer of the eye composed of dense fibrous tissue[cite: 414, 415]." },
+        { q: "The coupling of a diiodotyrosine (DIT) and a diiodotyrosine (DIT) by thyroid peroxidase forms what?", options: ["T3", "Thyroxine (T4)", "Epinephrine", "Cortisol"], a: 1, exp: "Coupling of DIT and DIT leads to the formation of Thyroxine (T4)[cite: 420, 421]." },
+        { q: "Are olfactory tracts able to regenerate?", options: ["Yes", "No", "Only in childhood", "Only with medication"], a: 0, exp: "Yes, olfactory tracts are able to regenerate[cite: 418, 419]." },
+        { q: "True or False: The lateral and vertical gaze centers are located near each other in the pons.", options: ["True", "False", "They are in the cerebellum", "They are in the frontal lobe"], a: 1, exp: "False; the lateral and vertical gaze centers are not located near each other in the pons[cite: 422, 423]." },
+        { q: "Chloride (Cl-) is an example of what kind of ion?", options: ["Cation", "Anion", "Isotope", "Neutron"], a: 1, exp: "Chloride is negatively charged, making it an anion[cite: 424, 425]." },
+        { q: "Sodium (Na+) and potassium (K+) are examples of what kind of ion?", options: ["Anions", "Cations", "Electrons", "Protons"], a: 1, exp: "Sodium and potassium are positively charged, making them cations[cite: 426, 427]." },
+        { q: "What is the ratio of ions moved by the sodium-potassium pump?", options: ["2 sodium out, 3 potassium in", "3 sodium out, 2 potassium in", "3 sodium in, 2 potassium out", "1 sodium out, 1 potassium in"], a: 1, exp: "The pump moves 3 sodium ions out and 2 potassium ions in[cite: 429, 430]." },
+        { q: "Why is the inside of a cell generally negative?", options: ["Lack of sodium", "High concentration of chloride outside", "Lots of negatively charged ions and proteins inside", "The cell membrane blocks all positive ions"], a: 2, exp: "The cell is negative because there are lots of negatively charged ions and proteins inside[cite: 431, 432]." },
+        { q: "What is the definition of membrane potential?", options: ["The speed of an action potential", "The energy required to open a channel", "The difference in charge between the outside and inside of the cell", "The amount of ATP a cell has"], a: 2, exp: "Membrane potential is the difference in charge between the outside and inside of the cell[cite: 433, 434]." },
+        { q: "What tool might you use to determine the membrane potential?", options: ["Stethoscope", "Recording microelectrode", "Electrocardiogram", "Thermometer"], a: 1, exp: "You would use a recording microelectrode[cite: 435, 436]." },
+        { q: "What is the typical resting membrane potential of a neuron?", options: ["-55 mV", "+30 mV", "0 mV", "-70 mV"], a: 3, exp: "The resting membrane potential is -70 mV[cite: 437, 438]." },
+        { q: "At what threshold is an action potential triggered?", options: ["-70 mV", "-55 mV", "+30 mV", "0 mV"], a: 1, exp: "An action potential is triggered when the potential hits the -55 mV threshold[cite: 439, 440]." },
+        { q: "What happens during the depolarization phase of an action potential?", options: ["Gated sodium channels open", "Gated potassium channels open", "Gated sodium channels close", "The sodium-potassium pump stops"], a: 0, exp: "During depolarization, gated sodium channels open[cite: 441, 442]." },
+        { q: "What happens when the membrane potential reaches +30 mV?", options: ["Gated sodium channels open", "Gated potassium channels close", "Gated sodium channels close and gated potassium channels open", "The cell hyperpolarizes immediately"], a: 2, exp: "At +30 mV, gated sodium channels close and gated potassium channels open[cite: 443, 444]." },
+        { q: "Which mechanism gets the cell back to the resting membrane potential after hyperpolarization?", options: ["Voltage-gated calcium channels", "Ligand-gated sodium channels", "Sodium-potassium pump", "Mechanically gated channels"], a: 2, exp: "The sodium-potassium pump gets the cell back to the resting membrane potential[cite: 445, 446]." },
+        { q: "What defines a ligand-gated ion channel?", options: ["It opens in response to a voltage change", "It opens when physically stretched", "It opens only when something binds to the channel", "It remains open at all times"], a: 2, exp: "These channels open only when something (a ligand) binds to the channel[cite: 447, 448]." },
+        { q: "Which of the following is an example of a ligand?", options: ["A sodium ion", "A neurotransmitter", "An electrical spark", "A mechanical stretch"], a: 1, exp: "A neurotransmitter is an example of a ligand[cite: 449, 450]." },
+        { q: "What triggers a mechanically gated ion channel to open?", options: ["Neurotransmitters", "Voltage changes", "Physical prompts on sensory neurons", "Hormones"], a: 2, exp: "They are prompted to open by mechanical/physical forces on sensory neurons[cite: 451, 452]." },
+        { q: "What triggers a voltage-gated ion channel to open?", options: ["Physical touch", "Neurotransmitter binding", "A voltage change across the cell membrane", "ATP consumption"], a: 2, exp: "They open in the setting of a voltage change across the cell membrane[cite: 453, 454]." },
+        { q: "What neurological disease can result from the disruption of voltage-gated ion channels?", options: ["Alzheimer's", "Parkinson's", "Epilepsy", "Multiple Sclerosis"], a: 2, exp: "Epilepsy can result from the disruption of voltage-gated ion channels[cite: 455, 456]." },
+        { q: "Which of the following is a factor that impacts ion movement across a membrane?", options: ["Diffusion (higher to lower concentration)", "Electrostatic forces", "Membrane permeability", "All of the above"], a: 3, exp: "Diffusion, electrostatic forces, and membrane permeability all impact ion movement[cite: 458, 459, 460, 461]." },
+        { q: "A bundle of axons traveling together in the peripheral nervous system is called a:", options: ["Nucleus", "Nerve", "Tract", "Ganglion"], a: 1, exp: "A bundle of axons traveling together in the PNS is called a nerve[cite: 463, 464, 641]." },
+        { q: "During a neuron's resting stage, where is the concentration of sodium ions higher?", options: ["Inside the cell", "Outside the cell", "It is equal", "In the nucleus"], a: 1, exp: "The concentration of sodium ions is higher outside of the cell[cite: 465, 466]." },
+        { q: "During a neuron's resting stage, where is the concentration of potassium ions higher?", options: ["Outside the cell", "Inside the cell", "It is equal", "In the synapse"], a: 1, exp: "Potassium concentration is more highly concentrated inside the cell[cite: 467, 468]." },
+        { q: "How much of the brain's energy use is accounted for by the sodium-potassium pump?", options: ["5-10%", "20-40%", "50-70%", "80-90%"], a: 1, exp: "It accounts for 20-40% of the brain's energy use[cite: 471, 472]." },
+        { q: "What is the axon hillock?", options: ["The end of the axon terminal", "The protective myelin sheath", "The cone-shaped region where the cell body transitions into the axon", "The space between two neurons"], a: 2, exp: "It is the cone-shaped region where the cell body transitions into the axon[cite: 473, 474]." },
+        { q: "What is the absolute refractory period?", options: ["When the cell is hyperpolarized", "The period when action potentials fire continuously", "The period of time during which you cannot have another action potential form", "When the cell is at exactly -70mV"], a: 2, exp: "It is the period of time during which you can't have another action potential form[cite: 475, 476]." },
+        { q: "Why does the absolute refractory period exist?", options: ["To speed up the signal", "So the action potential cannot flow backwards and occurs at a steady pace", "To produce neurotransmitters", "To allow sodium to stay inside"], a: 1, exp: "It exists so the action potential cannot flow backwards, and so they do not occur again too quickly[cite: 477, 478]." },
+        { q: "When does the absolute refractory period occur?", options: ["During hyperpolarization", "The period until repolarization", "Before threshold is reached", "After the cell returns to resting state"], a: 1, exp: "It is the period until repolarization[cite: 479, 480]." },
+        { q: "When does the relative refractory period occur?", options: ["During depolarization", "When the cell is hyperpolarized", "Before threshold is met", "During repolarization"], a: 1, exp: "The relative refractory period occurs when the cell is hyperpolarized[cite: 481, 482]." },
+        { q: "Does the maximum potential in a single neuron ever change?", options: ["Yes, depending on stimulus strength", "No, it's all or nothing", "Only if there are multiple neurotransmitters", "Only during the relative refractory period"], a: 1, exp: "No, the maximum potential does not change; it is all or nothing[cite: 483, 484]." },
+        { q: "Since the maximum potential of an action potential is constant, how does a neuron convey a stronger stimulus?", options: ["By changing the frequency of the action potential", "By releasing different ions", "By reversing the electrical flow", "By skipping the refractory period"], a: 0, exp: "The frequency of the action potential can change to convey different signals[cite: 485, 486]." },
+        { q: "Which of the following medications are commonly used to treat seizures (epilepsy)?", options: ["Aricept and Namenda", "Alteplase and Tenecteplase", "Dilantin and Keppra", "Levodopa and Glatiramer"], a: 2, exp: "Dilantin (phenytoin) and Keppra (levetiracetam) are used for seizures[cite: 499, 500, 501, 505, 506, 507]." },
+        { q: "What is the primary cause of Epilepsy?", options: ["Loss of dopamine neurons", "Blocked blood vessels", "Excessive electrical discharges in brain cells", "Autoimmune attack on myelin"], a: 2, exp: "Epilepsy is caused by excessive electrical discharges in brain cells[cite: 502, 503]." },
+        { q: "Which neurodegenerative disease is characterized by memory loss and is primarily seen in women and adults over 65?", options: ["Multiple Sclerosis", "Alzheimer's Disease", "Parkinson's Disease", "ALS"], a: 1, exp: "Alzheimer's primarily affects people over 65 and is more common in women[cite: 508, 510, 511]." },
+        { q: "Aricept (donepezil) and Namenda (memantine) are drugs used to treat which condition?", options: ["Parkinson's Disease", "Stroke", "Alzheimer's Disease", "Epilepsy"], a: 2, exp: "These drugs are used to treat Alzheimer's Disease[cite: 512, 513, 514]." },
+        { q: "What is the underlying cause of Multiple Sclerosis (MS)?", options: ["Degeneration of motor neurons", "Autoimmune attack on myelin in the brain and spinal cord", "Loss of dopamine", "Plaques and tangles"], a: 1, exp: "MS is caused by an autoimmune attack on myelin in the brain and spinal cord[cite: 515, 516]." },
+        { q: "Glatiramer is a drug commonly used to treat which condition?", options: ["Cerebral Palsy", "ALS", "Multiple Sclerosis (MS)", "Alzheimer's"], a: 2, exp: "Glatiramer is used to treat Multiple Sclerosis[cite: 519, 520]." },
+        { q: "Parkinson's Disease is characterized by the loss of neurons that produce which neurotransmitter?", options: ["Serotonin", "Acetylcholine", "Dopamine", "GABA"], a: 2, exp: "Parkinson's involves the loss of dopamine-producing neurons in the brain[cite: 521, 522]." },
+        { q: "Levodopa is a medication primarily used to treat which disease?", options: ["Alzheimer's", "Parkinson's Disease", "Epilepsy", "Stroke"], a: 1, exp: "Levodopa is used to treat Parkinson's Disease[cite: 524, 525]." },
+        { q: "Damage to the developing brain before birth, leading to muscle stiffness and poor coordination, describes which condition?", options: ["ALS", "Multiple Sclerosis", "Cerebral Palsy", "Parkinson's"], a: 2, exp: "Cerebral Palsy is caused by damage to the developing brain, often before birth[cite: 526, 527]." },
+        { q: "A blocked or ruptured blood vessel in the brain causes which medical emergency?", options: ["Stroke", "Seizure", "ALS", "Heart Attack"], a: 0, exp: "A stroke is caused by a blocked or ruptured blood vessel in the brain[cite: 529, 530]." },
+        { q: "Alteplase and Tenecteplase are clot-busting drugs used to treat which condition?", options: ["Alzheimer's", "Stroke", "Epilepsy", "Multiple Sclerosis"], a: 1, exp: "These are drugs used to treat strokes[cite: 532, 533, 534]." },
+        { q: "Amyotrophic Lateral Sclerosis (ALS) primarily involves the degeneration of which cells?", options: ["Sensory neurons", "Glial cells", "Motor neurons", "Ependymal cells"], a: 2, exp: "ALS involves the degeneration of motor neurons[cite: 535, 536]." },
+        { q: "Which brain structure is primarily responsible for forming and storing new, long-term declarative memories?", options: ["Amygdala", "Thalamus", "Hippocampus", "Hypothalamus"], a: 2, exp: "The hippocampus is primarily responsible for forming and storing new memories[cite: 539, 540]." },
+        { q: "Which brain structure acts as a crucial relay station for sensory and motor signals?", options: ["Thalamus", "Hypothalamus", "Pineal Gland", "Hippocampus"], a: 0, exp: "The thalamus acts as a crucial relay station for sensory and motor signals[cite: 543, 544]." },
+        { q: "Which area of the brain is known as the 'fear center' and plays a key role in the fight-or-flight response?", options: ["Thalamus", "Amygdala", "Pons", "Medulla"], a: 1, exp: "The amygdala is the brain's 'fear center'[cite: 546, 547]." },
+        { q: "Which brain structure controls vital body functions like temperature, hunger, thirst, and hormone release from the pituitary gland?", options: ["Hippocampus", "Amygdala", "Hypothalamus", "Cerebellum"], a: 2, exp: "The hypothalamus controls vital functions, including temperature, hunger, and pituitary hormone release[cite: 549, 550, 551, 552]." },
+        { q: "In which bone is the pineal gland located?", options: ["Frontal", "Temporal", "Occipital", "Sphenoid"], a: 3, exp: "The pineal gland is located in the sphenoid bone[cite: 553, 554]." },
+        { q: "What happens in a patient with otosclerosis?", options: ["Ringing in the ears", "The bones of the middle ear get stiff and cannot transmit sound", "The outer ear canal becomes inflamed", "Fluid builds up in the inner ear"], a: 1, exp: "Otosclerosis is when the bones of the middle ear get stiff and can’t transmit sound[cite: 555, 556]." },
+        { q: "What is the medical term for ringing in the ears?", options: ["Anosmia", "Dysosmia", "Tinnitus", "Otosclerosis"], a: 2, exp: "Tinnitus is ringing in the ears[cite: 557, 558]." },
+        { q: "A condition caused by prolonged exposure to high levels of cortisol is known as:", options: ["Addison's disease", "Cushing's syndrome", "Grave's disease", "Hyperthyroidism"], a: 1, exp: "Cushing's syndrome is caused by prolonged exposure to high levels of cortisol[cite: 350, 563, 565]." },
+        { q: "A disorder where the adrenal glands do not produce enough hormones is called:", options: ["Cushing's syndrome", "Addison's disease", "Diabetes Mellitus", "Alzheimer's"], a: 1, exp: "Addison's disease is a disorder where the adrenal glands don't produce enough hormones[cite: 355, 571, 574]." },
+        { q: "If a patient can see close objects clearly, but distant objects are blurry, they have:", options: ["Hyperopia", "Presbyopia", "Myopia", "Astigmatism"], a: 2, exp: "Myopia is a condition where close objects appear clear, but distant ones are blurry[cite: 356, 579, 581]." },
+        { q: "If a patient can see distant objects clearly, but close objects are blurry, they have:", options: ["Myopia", "Hyperopia", "Nyctalopia", "Conjunctivitis"], a: 1, exp: "Hyperopia is a condition where distant objects are seen more clearly than close ones[cite: 357, 582, 584]." },
+        { q: "Age-related difficulty in seeing close objects clearly is known as:", options: ["Myopia", "Presbyopia", "Astigmatism", "Glaucoma"], a: 1, exp: "Presbyopia is age-related difficulty in seeing close objects clearly[cite: 358, 585, 587]." },
+        { q: "What is nyctalopia?", options: ["Color blindness", "Night blindness", "Ringing in the ears", "Distorted sense of taste"], a: 1, exp: "Nyctalopia is night blindness; difficulty seeing in low light[cite: 358, 359, 588, 590]." },
+        { q: "A defect in the eye or lens causing distorted images is called:", options: ["Astigmatism", "Myopia", "Cataracts", "Nyctalopia"], a: 0, exp: "Astigmatism is a defect in the eye or lens causing distorted images[cite: 359, 591, 593]." },
+        { q: "Inflammation or infection of the outer membrane of the eyeball and the inner eyelid is known as:", options: ["Otitis media", "Conjunctivitis", "Glaucoma", "Otosclerosis"], a: 1, exp: "Conjunctivitis is the inflammation or infection of the outer membrane of the eyeball and inner eyelid[cite: 360, 594, 596]." },
+        { q: "What is otitis externa?", options: ["Middle ear infection", "Loss of smell", "Inflammation of the outer ear canal", "Ringing in the ears"], a: 2, exp: "Otitis externa is inflammation of the outer ear canal[cite: 361, 597, 599]." },
+        { q: "What is otitis media?", options: ["Middle ear infection", "Outer ear infection", "Inner ear fluid buildup", "Stiffening of ear bones"], a: 0, exp: "Otitis media is an infection or inflammation of the middle ear[cite: 361, 362, 600, 602]." },
+        { q: "A total loss of the sense of smell is called:", options: ["Dysosmia", "Anosmia", "Dysgeusia", "Nyctalopia"], a: 1, exp: "Anosmia is the loss of the sense of smell[cite: 362, 363, 603, 605]." },
+        { q: "A distorted sense of smell is known as:", options: ["Dysosmia", "Anosmia", "Dysgeusia", "Tinnitus"], a: 0, exp: "Dysosmia is a distorted sense of smell[cite: 363, 364, 606, 609]." },
+        { q: "A distorted sense of taste is known as:", options: ["Anosmia", "Dysgeusia", "Dysosmia", "Presbyopia"], a: 1, exp: "Dysgeusia is a distorted sense of taste[cite: 364, 610, 612]." },
+        { q: "In the vestibular system, what does the utricle detect?", options: ["Vertical linear movements", "Rotational acceleration", "Horizontal linear movements", "High-frequency sounds"], a: 2, exp: "The utricle detects horizontal linear movements, such as forward or backward motion[cite: 620]." },
+        { q: "In the vestibular system, what does the saccule detect?", options: ["Horizontal linear movements", "Vertical linear movements", "Rotational movements", "Low-frequency vibration"], a: 1, exp: "The saccule detects vertical movements, like up-and-down motions[cite: 620]." },
+        { q: "Which mechanoreceptor detects light touch and low-frequency vibration, and is located in the dermal papillae of hairless skin?", options: ["Pacinian Corpuscle", "Ruffini Ending", "Merkel Disks", "Meissner Corpuscle"], a: 3, exp: "The Meissner Corpuscle detects light touch and low-frequency vibration[cite: 624, 626]." },
+        { q: "Which large, onion-like mechanoreceptor detects deep pressure and high-frequency vibration?", options: ["Ruffini Ending", "Pacinian Corpuscle", "Meissner Corpuscle", "Merkel Disks"], a: 1, exp: "The Pacinian Corpuscle detects deep pressure and high-frequency vibration[cite: 627, 629]." },
+        { q: "Which spindle-shaped mechanoreceptor detects skin stretch and aids in proprioception?", options: ["Ruffini Ending", "Merkel Disks", "Pacinian Corpuscle", "Meissner Corpuscle"], a: 0, exp: "The Ruffini Ending detects skin stretch and aids proprioception[cite: 630, 632]." },
+        { q: "Which disk-shaped mechanoreceptor detects sustained pressure, texture, and fine details?", options: ["Pacinian Corpuscle", "Merkel Disks", "Ruffini Ending", "Meissner Corpuscle"], a: 1, exp: "Merkel Disks detect sustained pressure, texture, and fine details[cite: 633, 635]." },
+        { q: "In neuron structure, which part transmits an electrical signal to a target cell?", options: ["Soma", "Nucleus", "Axon", "Dendrite"], a: 2, exp: "The axon is the part of the neuron that transmits an electrical signal to a target cell[cite: 637, 638]." },
+        { q: "In neuron structure, which part contains the nucleus?", options: ["Axon", "Soma (cell body)", "Dendrite", "Myelin Sheath"], a: 1, exp: "The soma (or cell body) is the part of the neuron that contains the nucleus[cite: 639]." },
+        { q: "A bundle of axons within the central nervous system (CNS) is called a:", options: ["Nerve", "Ganglion", "Fascicle", "Tract"], a: 3, exp: "A bundle of axons in the central nervous system (CNS) is called a tract[cite: 643]." },
+        { q: "A bundle of axons within a nerve is called a:", options: ["Tract", "Fascicle", "Ganglion", "Nucleus"], a: 1, exp: "A bundle of axons within a nerve is called a fascicle[cite: 642]." },
+        { q: "Which nervous system is responsible for physiological changes seen during exercise, such as an increased heart rate?", options: ["Somatic nervous system", "Autonomic nervous system", "Central nervous system", "Enteric nervous system"], a: 1, exp: "The autonomic nervous system is responsible for physiological changes seen during exercise[cite: 644, 645]." },
+        { q: "Which of the following is NOT part of the sympathetic fight-or-flight response?", options: ["Increased heart rate", "Increased sweating", "Dilated pupils", "Increased stomach motility"], a: 3, exp: "The sympathetic response does not include increased stomach motility; digestion slows down[cite: 646, 647]." },
+        { q: "Which lobe of the cerebral cortex is primarily responsible for generating motor commands?", options: ["Parietal lobe", "Occipital lobe", "Temporal lobe", "Frontal lobe"], a: 3, exp: "The frontal lobe is responsible for generating motor commands[cite: 648, 649]." },
+        { q: "A stroke in the temporal lobe would most likely result in the loss of:", options: ["Motor control", "Visual processing", "Auditory processing, language comprehension, or memory", "Heart rate regulation"], a: 2, exp: "A stroke in the temporal lobe affects auditory processing, language comprehension, or memory[cite: 650]." },
+        { q: "The region of the diencephalon that coordinates homeostasis is the:", options: ["Thalamus", "Hypothalamus", "Epithalamus", "Pituitary"], a: 1, exp: "The hypothalamus is the region that coordinates homeostasis[cite: 651]." },
+        { q: "In the spinal cord, which horn contains motor neurons that direct the movement of skeletal muscles?", options: ["Posterior horn", "Lateral horn", "Anterior (ventral) horn", "Dorsal horn"], a: 2, exp: "The anterior (ventral) horn contains motor neurons that direct skeletal muscle movement[cite: 652, 653]." },
+        { q: "Which layer of the meninges surrounds and supports the sinuses that form the route through which blood drains from the CNS?", options: ["Pia mater", "Arachnoid mater", "Dura mater", "Choroid plexus"], a: 2, exp: "The dura mater surrounds and supports the sinuses that drain blood from the CNS[cite: 654]." },
+        { q: "Why are ganglia and nerves in the PNS not surrounded by meninges?", options: ["They do not need blood supply", "They are already inside the skull", "They require flexibility and are not encased in bone", "They are made of dead cells"], a: 2, exp: "They are not surrounded by meninges because they require flexibility and are not encased in bone[cite: 655]." },
+        { q: "What is the primary visual center of the brain?", options: ["Frontal Lobe", "Occipital Lobe", "Parietal Lobe", "Temporal Lobe"], a: 1, exp: "The occipital lobe processes images from the eyes[cite: 648, 650]." },
+        { q: "If a person develops aphasia (inability to speak) as a result of a stroke, which specific area in the frontal lobe is likely damaged?", options: ["Wernicke's Area", "Broca's Area", "Primary Motor Cortex", "Somatosensory Cortex"], a: 1, exp: "Broca's Area in the frontal lobe is critical for speech production[cite: 649, 650]." },
+        { q: "During an action potential, what causes the repolarization phase (dropping back down to resting state)?", options: ["Sodium rushing in", "Calcium rushing in", "Potassium rushing out", "Chloride rushing in"], a: 2, exp: "Gated sodium channels close and potassium channels open, allowing potassium out to repolarize the cell[cite: 443, 444]." },
+        { q: "Thyroid hormones (T3 and T4) act on the body to generally increase:", options: ["Melatonin", "Metabolism", "Bone density", "Sleepiness"], a: 1, exp: "Thyroid hormones increase metabolism[cite: 411, 420]." }
+    ];
+
+    let shuffledQuestions = [];
+    let currentQIndex = 0;
+    let score = 0;
+    let maxQuestions = quizData.length;
+
+    const quizContainer = document.getElementById('quiz-container');
+    const resultContainer = document.getElementById('result-container');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const progressText = document.getElementById('progress-text');
+    const currentScoreDisplay = document.getElementById('current-score');
+    
+    const feedbackArea = document.getElementById('feedback-area');
+    const feedbackTitle = document.getElementById('feedback-title');
+    const feedbackText = document.getElementById('feedback-text');
+    const nextBtn = document.getElementById('next-btn');
+
+    function shuffleArray(array) {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function initQuiz() {
+        shuffledQuestions = shuffleArray(quizData);
+        currentQIndex = 0;
+        score = 0;
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        feedbackArea.style.display = 'none';
+        nextBtn.style.display = 'none';
+        optionsContainer.innerHTML = '';
+
+        if (currentQIndex >= maxQuestions) {
+            endTest();
+            return;
+        }
+
+        const qData = shuffledQuestions[currentQIndex];
+        
+        progressText.innerText = `Question ${currentQIndex + 1} of ${maxQuestions}`;
+        questionText.innerText = qData.q;
+
+        qData.options.forEach((optText, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = optText;
+            btn.onclick = () => selectAnswer(i, btn);
+            optionsContainer.appendChild(btn);
+        });
+    }
+
+    function selectAnswer(selectedIndex, btnElement) {
+        const qData = shuffledQuestions[currentQIndex];
+        const correctIndex = qData.a;
+        const isCorrect = (selectedIndex === correctIndex);
+
+        const allBtns = document.querySelectorAll('.option-btn');
+        allBtns.forEach((btn, i) => {
+            btn.disabled = true;
+            if (i === correctIndex) btn.classList.add('correct');
+        });
+
+        feedbackArea.style.display = 'block';
+
+        if (isCorrect) {
+            score++;
+            currentScoreDisplay.innerText = score;
+            feedbackTitle.innerText = "Correct!";
+            feedbackArea.className = "show-correct";
+        } else {
+            btnElement.classList.add('wrong');
+            feedbackTitle.innerText = "Incorrect.";
+            feedbackArea.className = "show-wrong";
+        }
+
+        feedbackText.innerHTML = qData.exp;
+        nextBtn.style.display = 'block';
+    }
+
+    function loadNextQuestion() {
+        currentQIndex++;
+        renderQuestion();
+    }
+
+    function endTest() {
+        quizContainer.classList.add('hidden');
+        document.getElementById('score-board').classList.add('hidden');
+        resultContainer.classList.remove('hidden');
+
+        document.getElementById('final-score-display').innerText = `${score} / ${currentQIndex}`;
+        
+        let percentage = currentQIndex === 0 ? 0 : Math.round((score / currentQIndex) * 100);
+        
+        let msg = "";
+        if (percentage >= 90) msg = "Incredible work! You are an Anatomy master.";
+        else if (percentage >= 70) msg = "Great job! You retained a huge amount of information.";
+        else msg = "Good effort! Keep reviewing the slide deck to solidify these concepts.";
+
+        document.getElementById('final-message').innerText = `${msg} (${percentage}%)`;
+    }
+
+    window.onload = initQuiz;
+</script>
+
+</body>
+</html>
